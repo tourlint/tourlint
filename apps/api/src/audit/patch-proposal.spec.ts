@@ -831,7 +831,8 @@ describe('넣을 자리 계산 (R09 ① · R10 · FR-RU-103)', () => {
 
     const plan = planInsertion(r10(['EX02']), [...day1, ...day3, last], {}, 90);
     expect(plan?.slot).toEqual({ dayNo: 3, afterItemId: last.id, startTime: '16:00', endTime: '17:30' });
-    expect(plan?.verifyOpen).toBe(false);
+    // 낮 자리도 늦은 오후다. 17:00 에 닫는 곳이 들어가 차단이 났다 (#988)
+    expect(plan?.verifyOpen).toBe(true);
 
     // 입실이 마지막 일정 뒤를 막는다. 16:00 ~ 17:00 은 60분이라 150분이 안 들어간다
     expect(planInsertion(r10(['EX02']), day1, {}, 90)).toBeNull();

@@ -544,10 +544,12 @@ export interface InsertionRequest {
   /** 이 중분류 중 하나여야 한다. 비면 안 따진다. **앞에 적힌 것부터** 찾는다 */
   readonly wantLcls2: readonly string[];
   /**
-   * 그 시각에 여는 것이 확인된 곳만 넣는다 (야간 자리).
+   * 그 시각에 여는 것이 확인된 곳만 넣는다.
    *
-   * 낮 자리는 재검수의 R01 에 맡기지만 19:00 이후는 닫은 곳이 더 많다. 확인 없이 넣으면
-   * 주의를 고치는 수정안이 차단을 만든다.
+   * 확인 없이 넣으면 주의를 고치는 수정안이 차단을 만든다. 처음엔 19:00 이후 야간 자리만
+   * 확인하고 낮 자리는 재검수의 R01 에 맡겼는데, 낮 자리도 마지막 일정 뒤라 늦은 오후로
+   * 잡힌다 — 3일차 16:00 – 17:30 공예체험에 17:00 에 닫는 곳이 들어가 85점이 60점(차단)이
+   * 됐다 (#988). 지금은 두 자리 다 확인한다.
    */
   readonly verifyOpen: boolean;
 }
@@ -585,7 +587,7 @@ export function planInsertion(
     anchor: locatedNear(best.after, scope.candidates) ?? best.after,
     slot: { dayNo: best.after.dayNo, afterItemId: best.after.id, startTime: start, endTime: addMinutes(start, dwellMinutes) },
     wantLcls2: scope.wantLcls2,
-    verifyOpen: false,
+    verifyOpen: true,
   };
 }
 

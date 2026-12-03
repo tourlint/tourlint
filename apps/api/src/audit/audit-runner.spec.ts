@@ -643,7 +643,10 @@ describe('R09 — 강수 근거 수집 (FR-RU-091 · EI-WX-006)', () => {
     const kto = {
       ...real,
       detailCommon: real.detailCommon.bind(real),
-      detailIntro: real.detailIntro.bind(real),
+      // 넣는 곳은 그 시각에 여는 것이 확인돼야 한다 (#988). 녹화가 없는 가짜 후보라 소개정보를 준다
+      detailIntro: async (contentId: string, contentTypeId: number) => (contentId === 'museum'
+        ? { usetimeculture: '09:00~21:00', restdateculture: '연중무휴' }
+        : real.detailIntro(contentId, contentTypeId as never)),
       locationBasedList: async () => ({ items: [
         near('restaurant', '39', 'FD01', '50'), near('hostel', '32', 'AC06', '80'), near('museum', '14', 'VE07', '300'),
       ], totalCount: 3 }),
@@ -866,9 +869,12 @@ describe('R10 — 기대 프로파일 조회 (FR-RU-100)', () => {
     expect(inserts[0]).toMatchObject({
       dayNo: 1, startTime: '19:00', endTime: '20:00', content: { ktoContentId: '2891773', lclsSystm2: 'FD05' },
     });
-    // 낮 — 야간이 못 채운 공예체험만 맡는다. 3일차 15:30 뒤
-    expect(inserts[1]).toMatchObject({ dayNo: 3, startTime: '16:00', content: { lclsSystm2: 'EX02' } });
-    expect(inserts).toHaveLength(2);
+    /*
+     * 낮 — 야간이 못 채운 공예체험을 3일차 16:00 에 넣으려 하지만, 반경 안 공예체험은 2925502
+     * 하나이고 그곳은 낮에도 여는지 알 수 없다. 넣지 않는다 (#988). 예전에는 낮 자리를 재검수의
+     * R01 에 맡겨 그대로 냈고, 확정하면 확인 불가가 하나 늘었다.
+     */
+    expect(inserts).toHaveLength(1);
 
     /*
      * 위치기반 조회가 2콜만 남은 검수 (#592). 운영에서 다른 finding 이 1콜을 먼저 썼다. 낮 자리
@@ -877,7 +883,41 @@ describe('R10 — 기대 프로파일 조회 (FR-RU-100)', () => {
     const tight = await runner({ maxReplacementCalls: 2 }).run(withTarget, itinerary);
     const tightInserts = (tight.findings.find((f) => f.ruleCode === 'R10')?.patches ?? [])
       .map((p) => (p.payload as { startTime: string; content?: { lclsSystm2: string | null } }));
-    expect(tightInserts.map((p) => [p.startTime, p.content?.lclsSystm2])).toEqual([['19:00', 'FD05'], ['16:00', 'EX02']]);
+    expect(tightInserts.map((p) => [p.startTime, p.content?.lclsSystm2])).toEqual([['19:00', 'FD05']]);
+  });
+
+  it('🔴 낮 자리에도 그 시각에 여는 곳만 넣는다 — 17:00 에 닫는 공예체험을 16:00 – 17:30 에 넣지 않는다 (#988)', async () => {
+    /*
+     * 운영 12-04 의 모양이다. 마지막 일정 뒤 16:00 – 17:30 에 공예체험을 넣자고 했는데 그곳이
+     * 10:00 ~ 17:00 이라, 확정하자 R01 차단이 나 85점이 60점이 됐다. 낮 자리를 재검수에 맡긴 탓이다.
+     */
+    const withTarget: ProductRow = { ...product, nights: 0, targetKey: 'YOUTH_20S', conceptKey: 'EMOTIONAL', accountId: 7 };
+    const visit = item({ id: 1, dayNo: 1, seq: 1, startTime: '10:00', endTime: '15:30', placeLabel: '오죽헌',
+                         ktoContentId: '129784', contentTypeId: 14, lclsSystm2: 'VE07',
+                         mapX: 128.898632, mapY: 37.753996 });
+    const real = createKtoClient(new InMemoryApiCallLogger(), FIXTURE_ENV);
+    const withHours = (usetime: string) => ({
+      ...real,
+      detailCommon: real.detailCommon.bind(real),
+      detailIntro: async (contentId: string, contentTypeId: number) => (contentId === 'craft'
+        ? { usetime, restdate: '연중무휴' }
+        : real.detailIntro(contentId, contentTypeId as never)),
+      locationBasedList: async () => ({ items: [
+        { contentid: 'craft', contenttypeid: '12', lclsSystm2: 'EX02', mapx: '128.9', mapy: '37.76', dist: '900' },
+      ], totalCount: 1 }),
+    }) as unknown as ReturnType<typeof createKtoClient>;
+    const insertsWith = async (usetime: string) => {
+      const result = await new AuditRunner({ kto: withHours(usetime), clock, profileOf: found(['VE07', 'EX02']) })
+        .run(withTarget, [visit]);
+      return (result.findings.find((f) => f.ruleCode === 'R10')?.patches ?? [])
+        .filter((p) => p.type === 'INSERT_ITEM')
+        .map((p) => p.payload as { startTime: string; endTime: string; content: { ktoContentId: string } });
+    };
+
+    expect(await insertsWith('10:00~17:00')).toEqual([]);
+    expect(await insertsWith('10:00~18:00')).toMatchObject([
+      { startTime: '16:00', endTime: '17:30', content: { ktoContentId: 'craft' } },
+    ]);
   });
 
   it('🔴 표준 목록에 없는 타깃 · 콘셉트(옛 자유 입력)면 확인 불가다', async () => {
