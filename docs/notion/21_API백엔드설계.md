@@ -6,7 +6,7 @@
 <table fit-page-width="true" header-row="true">
 <tr>
 <td>문서</td>
-<td>API · 백엔드 설계 v2.83</td>
+<td>API · 백엔드 설계 v2.84</td>
 </tr>
 <tr>
 <td>작성일</td>
@@ -1013,10 +1013,10 @@ GET /api/v1/plan/briefing?regnCd=51&signguCd=150&startDate=2026-10-23&nights=1(&
     축제 · 공연은 searchFestival2 1콜, 걷기 길은 두루누비 1콜 → 6콜. 지역이 바뀔 때만 다시 센다. 기대 · 없음 표시는 없다. 지역 · 중분류별 10분 메모리 캐시
 GET /api/v1/plan/places?regnCd&signguCd&lcls2=VE01&sort=near|together&anchor=128.89,37.79&anchorContentId=125769&wheelchair=1&pet=1&indoor=1&page=1
   → { "scope": { "kind": "SIGNGU" | "NEAR", "label": "강릉시 전체" | "고른 줄 반경 20km" | "강릉시 전체 · 2026년 8월 기준 함께 많이 가는 순" }, "totalCount": 6, "items": PlanPlace[], "disabled": null, "notice": "..." }
-    together 로 순위를 매기면 label 에 연관 관광지 자료의 기준 연월을 붙인다(EI-KT-024 · #832). 매기지 못했으면 붙이지 않는다
+    together 로 순위를 매기면 label 에 실제로 쓴 연관 관광지 자료의 기준 연월을 붙인다(EI-KT-024 · #832). 한 곳도 매기지 못했으면 붙이지 않는다(#990)
     totalCount 는 거른 뒤 곳 수이고 items 는 한 쪽 20곳(page)이다. 목록은 칩과 같은 조건이라 필터를 걸지 않으면 칩 숫자와 맞는다
     칩과 같은 조건(lclsSystm2 · 시군구)의 areaBasedList2를 100행씩 totalCount까지 페이지 조회한다. 전체 목록을 10분 메모리 캐시하고 중복 contentid를 제거한 뒤 정렬·필터를 적용한다. 추가 원본 페이지마다 예산을 확인한다. 중간 조회가 실패하면 일부를 전체로 반환하거나 캐시하지 않는다. 응답 totalCount는 필터 후 전체 수이며 page(1부터)에 따라 20곳씩 items로 반환한다.
-    near 는 locationBasedList2(radius 20000) 1콜. together 는 searchKeyword1(앵커 이름 · 시군구 · 기준 연월) 1콜 · 연관 관광지 응답에 contentid 가 없어 이름 · 시군구 대조가 하나로 정해질 때만 순위 · 관광지 순위만 · 기준 연월 표기 · 기준은 넣을 위치 앞의 고른 항목(앵커). 앵커가 없으면 이 정렬은 비활성
+    near 는 locationBasedList2(radius 20000) 1콜. together 는 searchKeyword1(앵커 이름 · 시군구 · 기준 연월) 1콜, 지난달이 0건이면 그 전달로 1콜 더(최대 2콜) · 연관 관광지 응답에 contentid 가 없어 이름 · 시군구 대조가 하나로 정해질 때만 순위 · 관광지 순위만 · 기준 연월 표기 · 기준은 넣을 위치 앞의 고른 항목(앵커). 앵커가 없으면 이 정렬은 비활성
 GET /api/v1/plan/places?scope=NEAR3KM&nearKind=MEAL|CAFE|STAY&anchor=128.89,37.79&page=1
   → { "scope": { "kind": "NEAR3KM", "label": "해변 K 근처 3km" }, "totalCount": 12, "items": PlanPlace[] }   거리순 · togetherRank 는 늘 null
     locationBasedList2(mapX, mapY, radius=PLAN_NEAR_RADIUS_M, lclsSystm1=FD|AC, numOfRows=1000) 목록을 totalCount까지 페이지 조회하고 중복을 제거한 후 PLAN_NEAR_KIND 로 거른다(식당 = FD 중 주점 FD04 · 카페 FD05 제외, 카페 = FD05, 숙소 = AC). 거른 개수가 칩 숫자다. 응답이 거리순으로 오지 않아 dist 로 정렬한다.
@@ -3071,6 +3071,7 @@ provider 별로 따로 센다 — 활용신청과 하루 한도가 서비스마�
 	v2.18 (2026.09.20) — #605: 8-1 1단계. 0건 지연 신호를 어제 · 평일로 좁혔다. 일요일은 실제로 0건이 나와(08-30 · 09-06 실호출) 배치가 08-30 에서 3주를 멈춰 있었다. 이틀 지난 평일의 0건은 공휴일로 보고 넘어간다. 기능 요구사항 v2.11 과 연쇄 개정.
 	v2.19 (2026.09.20) — #551: 되돌리기 뒤 「현재 결과」를 정했다(5-9). 출시 승인(4-2) · 리포트 생성(4-7) · 상품 목록 `latestAudit` · 검수 이력 `isCurrent`(4-5)가 가장 최근 실행 대신 지금 일정의 실행을 본다. 되돌린 일정이 출시 승인을 통과하던 문제(2026-09-11 감사 치명 1번)를 막는다.
 	v2.20 (2026.09.20) — #612: 예외 사유코드 `INPUT_INVALID` 신설(42 → 43종, 3-3 · 9-1). 사유코드 없이 던지던 400 입력 오류와 깨진 JSON 본문이 `INTERNAL_ERROR` 로 나가고 파서의 영어 문구가 그대로 실렸다. 예외처리 요구사항 v1.6 과 연쇄 개정.
+	v2.84 (2026.12.04) — #990: 4-10 `plan/places` 의 `together` 는 지난달 연관 관광지 자료가 0건이면 그 전달로 한 번 더 부르고(최대 2콜), 한 곳도 순위를 못 매기면 `scope.label` 에 기준 연월을 붙이지 않는다. 외부 연동 요구사항 v1.28 과 연쇄 개정.
 	v2.83 (2026.12.04) — #988: 6-1 8단계. 운영 확인(`detailIntro2`)을 R10 야간 자리만이 아니라 넣는 자리마다(R10 낮 · 야간, R09 ①) 최대 4콜 한다. 낮 자리를 재검수의 R01 에 맡겼더니 17:00 에 닫는 곳이 16:00 – 17:30 에 들어가 차단이 났다. 운영을 모르는 곳도 넣지 않는다. 기능 요구사항 v2.52 와 연쇄 개정.
 	v2.82 (2026.09.28) — #966: 8-1 4단계 기회(4 ~ 6)에 행사는 여행일과 겹치는 상품에만, 겹치는 일차에서만 넣을 자리를 잡는다고 적었다(FR-MO-052).
 	v2.81 (2026.09.28) — #951: 4-3 시각 자동 채움과 4-10 `place-facts` 의 걸리는 시간은 그 일차 날짜 · 앞 항목 종료 시각을 출발 시각으로 넘긴다고 적었다(FR-PL-005 · 013). 넣을 때는 출발 시각 없이 불러 지금 교통으로 쟀다.

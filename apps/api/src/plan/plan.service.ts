@@ -329,18 +329,27 @@ export class PlanService {
       return { places, notice: '기준이 될 장소를 먼저 고르면 함께 많이 가는 순으로 볼 수 있습니다.', basis: null };
     }
 
-    const baseYm = relatedBaseYm();
-    let rows: readonly Record<string, unknown>[];
+    /*
+     * 지난달 자료가 아직 없으면 그 전달로 한 번 더 부른다 (#990). 공사는 달 자료를 다음 달
+     * 중에 올린다 — 12-03 실호출에서 202611 은 0건, 202610 은 50건이었다.
+     */
+    const now = new Date();
+    let baseYm = relatedBaseYm(now);
+    let rows: readonly Record<string, unknown>[] = [];
     try {
-      const decision = await this.budget('RELATED');
-      if (!decision.allowed) return { places, notice: PARTIAL_NOTICE, basis: null };
-      const page = await this.kto().relatedSearchKeyword({
-        keyword: anchorName,
-        baseYm,
-        areaCd: query.regnCd.slice(0, 2),
-        signguCd,
-      });
-      rows = page.items;
+      for (const monthsBack of [1, 2]) {
+        const decision = await this.budget('RELATED');
+        if (!decision.allowed) return { places, notice: PARTIAL_NOTICE, basis: null };
+        baseYm = relatedBaseYm(now, monthsBack);
+        const page = await this.kto().relatedSearchKeyword({
+          keyword: anchorName,
+          baseYm,
+          areaCd: query.regnCd.slice(0, 2),
+          signguCd,
+        });
+        rows = page.items;
+        if (rows.length > 0) break;
+      }
     } catch (e) {
       if (!isKtoError(e)) throw e;
       return { places, notice: PARTIAL_NOTICE, basis: null };
@@ -362,8 +371,9 @@ export class PlanService {
     const ranked = places
       .map((p) => ({ ...p, togetherRank: ranks.get(p.contentId) ?? null }))
       .sort((a, b) => (a.togetherRank ?? Number.MAX_SAFE_INTEGER) - (b.togetherRank ?? Number.MAX_SAFE_INTEGER));
-    // 순위가 어느 달 자료인지 머리글에 적는다 — 기능설명서의 「집계 기간 표시」 (#832)
-    return { places: ranked, notice: null, basis: baseYm };
+    // 순위가 어느 달 자료인지 머리글에 적는다 — 기능설명서의 「집계 기간 표시」 (#832).
+    // 하나도 못 붙였으면 적지 않는다 — 순위 없는 목록에 「11월 기준」 만 떴다 (EI-KT-024 · #990)
+    return { places: ranked, notice: null, basis: ranks.size > 0 ? baseYm : null };
   }
 
   /** 앵커 이름 — 목록에 있으면 그것을 쓰고, 없으면 공통정보 1콜로 확인한다 */
@@ -718,11 +728,14 @@ function scopeLabel(query: PlacesQuery, region: { name: string }, basis: string 
   return basis === null ? area : `${area} · ${basis.slice(0, 4)}년 ${String(Number(basis.slice(4, 6)))}월 기준 함께 많이 가는 순`;
 }
 
-/** 연관 관광지 기준 연월 — 자료가 한 달 늦게 올라와 지난달로 부른다 (2026.09.15 실호출) */
-export function relatedBaseYm(now: Date = new Date()): string {
+/**
+ * 연관 관광지 기준 연월 — 자료가 한 달 늦게 올라와 지난달로 부른다 (2026.09.15 실호출).
+ * 지난달이 아직 비었으면 부르는 쪽이 `monthsBack = 2` 로 한 번 더 부른다 (#990).
+ */
+export function relatedBaseYm(now: Date = new Date(), monthsBack = 1): string {
   const kst = new Date(now.getTime() + 9 * 60 * 60_000);
   kst.setUTCDate(1);
-  kst.setUTCMonth(kst.getUTCMonth() - 1);
+  kst.setUTCMonth(kst.getUTCMonth() - monthsBack);
   return `${kst.getUTCFullYear()}${String(kst.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
