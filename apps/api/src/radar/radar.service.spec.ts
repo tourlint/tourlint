@@ -49,10 +49,11 @@ describe.skipIf(URL === undefined)('RadarService — 관통', () => {
     mine = Number(accounts.rows[0]?.id);
     theirs = Number(accounts.rows[1]?.id);
 
+    // 끝난 여행은 DB 시계로 빠진다(#804). 2026-10-13 으로 두었더니 10-15 부터 0건이 됐다 (#986)
     const prod = await pool.query<{ id: string }>(
       `INSERT INTO product (account_id, name, ldong_regn_cd, ldong_signgu_cd,
                             start_date, nights, transport)
-       VALUES ($1,'강릉 1박 2일','51','150', DATE '2026-10-13', 1, 'CAR') RETURNING id`,
+       VALUES ($1,'강릉 1박 2일','51','150', DATE '2099-10-13', 1, 'CAR') RETURNING id`,
       [mine],
     );
     productId = Number(prod.rows[0]?.id);

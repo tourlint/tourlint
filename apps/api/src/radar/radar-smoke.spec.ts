@@ -46,10 +46,11 @@ describe.skipIf(URL === undefined)('레이더 스모크 — 대표 시나리오 
     mine = Number(acc.rows[0]?.id);
     theirs = Number(acc.rows[1]?.id);
 
-    // 출발이 아직 안 지난 상품이라야 레이더가 센다 (start_date + nights >= 오늘).
+    // 출발이 아직 안 지난 상품이라야 레이더가 센다 (start_date + nights >= 오늘). 오늘은 DB 시계라
+    // NOW 로 고정되지 않는다 — 2026-10-13 으로 두었더니 10-15 부터 빠졌다 (#986)
     const prod = await pool.query<{ id: string }>(
       `INSERT INTO product (account_id, name, ldong_regn_cd, ldong_signgu_cd, start_date, nights, transport)
-       VALUES ($1,'테스트시 1박 2일','88','880', DATE '2026-10-13', 1, 'CAR') RETURNING id`,
+       VALUES ($1,'테스트시 1박 2일','88','880', DATE '2099-10-13', 1, 'CAR') RETURNING id`,
       [mine],
     );
     productId = Number(prod.rows[0]?.id);
@@ -77,7 +78,7 @@ describe.skipIf(URL === undefined)('레이더 스모크 — 대표 시나리오 
     await signals.upsert('T1', { count: 5, byType: { '12': 5 }, byKeyword: { '커피': ['9'] },
       window: { ...GN, from: '2026-08-21', to: '2026-09-19' } }, NOW);
     // T2(상품) — signalsOf 는 여행 기간 창(t2Window, 앞뒤 여유)으로 정확 일치를 찾는다.
-    const tripWindow = t2Window('2026-10-13', 1, GN);
+    const tripWindow = t2Window('2099-10-13', 1, GN);
     if (tripWindow === null) throw new Error('t2Window 가 null 이면 안 된다');
     await signals.upsert('T2', { count: 7, byType: { '15': 7 }, byKeyword: {}, window: tripWindow }, NOW);
     // T2(관심 지역) — regionSignals 는 그 달(monthWindow)로 찾는다. 상품 창과 달라 별도 행이다.
