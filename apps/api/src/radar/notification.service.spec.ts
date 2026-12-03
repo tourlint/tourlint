@@ -435,7 +435,9 @@ describe.skipIf(URL === undefined)('NotificationService — 관통', () => {
       expect((await first()).verdictDiff).toBeNull();
 
       await pool.query('DELETE FROM notification WHERE product_id = $1', [productId]);
-      await insert({ contentId: '555555', condition: 2 });
+      // 일정에 없는 곳의 알림. 조건 2 는 넣은 날이 여행일 ±7일 안일 때만 보여(#1000) 2099 출발 상품에서는
+      // 목록에 안 나온다 — 기간을 남기지 않은 조건 3 으로 둔다
+      await insert({ contentId: '555555', condition: 3 });
       await runAt('2 hours', []);
       expect((await first()).verdictDiff).toBeNull();
     });
