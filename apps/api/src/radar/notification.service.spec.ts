@@ -43,9 +43,10 @@ describe.skipIf(URL === undefined)('NotificationService — 관통', () => {
     mine = Number(accounts.rows[0]?.id);
     theirs = Number(accounts.rows[1]?.id);
 
+    // 끝난 여행은 DB 시계로 빠진다(#804). 2026-10-13 으로 두었더니 10-15 부터 0건이 됐다 (#986)
     const prod = await pool.query<{ id: string }>(
       `INSERT INTO product (account_id, name, ldong_regn_cd, start_date, nights, transport)
-       VALUES ($1,'강릉 1박 2일','51', DATE '2026-10-13', 1, 'CAR') RETURNING id`,
+       VALUES ($1,'강릉 1박 2일','51', DATE '2099-10-13', 1, 'CAR') RETURNING id`,
       [mine],
     );
     productId = Number(prod.rows[0]?.id);
@@ -76,7 +77,7 @@ describe.skipIf(URL === undefined)('NotificationService — 관통', () => {
     const first = (res.content as Record<string, unknown>[])[0];
     expect(res.totalElements).toBe(1);
     expect(first?.productName).toBe('강릉 1박 2일');
-    expect(first?.startDate).toBe('2026-10-13');
+    expect(first?.startDate).toBe('2099-10-13');
     expect(first?.what).not.toBe('');
     expect(first?.action).not.toBe('');
   });
@@ -328,17 +329,17 @@ describe.skipIf(URL === undefined)('NotificationService — 관통', () => {
     });
 
     it('🔴 행사 기간과 겹치는 여행 일차, 관광정보 수정일을 준다', async () => {
-      // 상품은 2026-10-13 출발 1박
+      // 상품은 2099-10-13 출발 1박
       await pool.query(
         `INSERT INTO notification (product_id, kind, match_condition, kto_content_id, change_key, body)
          VALUES ($1, 'RISK', 3, 'fest', $2, $3::jsonb)`,
         [productId, `k-${String(counter++)}`, JSON.stringify({
           condition: 3, hidden: false, contentTypeId: '15', modifiedTime: '20260918143012',
-          eventPeriod: { start: '2026-10-14', end: '2026-10-20' },
+          eventPeriod: { start: '2099-10-14', end: '2099-10-20' },
         })],
       );
       const row = await first();
-      expect(row.eventPeriod).toEqual({ start: '2026-10-14', end: '2026-10-20' });
+      expect(row.eventPeriod).toEqual({ start: '2099-10-14', end: '2099-10-20' });
       expect(row.overlapDays).toEqual([2]);
       expect(row.modifiedOn).toBe('2026-09-18');
       expect(row.what).toBe('행사 기간은 10월 14일 ~ 10월 20일입니다. 여행 2일차와 겹칩니다.');

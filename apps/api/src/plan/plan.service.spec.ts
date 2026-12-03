@@ -146,7 +146,9 @@ class RecordingTransport implements KtoTransport {
 
   async request(operation: string, params: KtoParams): Promise<KtoTransportResult> {
     this.calls.push({ operation, params });
-    const body = this.bodies[operation];
+    const found = this.bodies[operation];
+    // 부른 조건마다 다른 응답이 필요할 때는 함수로 준다
+    const body = typeof found === 'function' ? (found as (p: KtoParams) => unknown)(params) : found;
     if (body instanceof Error) throw body;
     return { body: envelope(body ?? { items: '', totalCount: 0 }), httpStatus: 200 };
   }
@@ -356,6 +358,56 @@ describe('PlanService — 조회 조건과 경계', () => {
       // 부른 달과 적은 달이 같다
       expect(transport.paramsOf('searchKeyword1')[0]).toMatchObject({ baseYm: ym });
       expect(result.scope.label).toContain(`${ym.slice(0, 4)}년 ${String(Number(ym.slice(4, 6)))}월 기준 함께 많이 가는 순`);
+    });
+  });
+
+  describe('연관 관광지 자료가 아직 안 올라온 달 (#990)', () => {
+    const related = (rows: readonly Record<string, unknown>[]): unknown => listBody(rows);
+    const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+      tAtsNm: '경포대', rlteTatsNm: '오죽헌', rlteCtgryLclsNm: '관광지', rlteSignguCd: '51150', rlteRank: '1', ...over,
+    });
+    const query = placesQuery({ sort: 'together', anchorContentId: '9', anchor: { mapx: 128.9, mapy: 37.79 } });
+
+    it('🔴 지난달이 0건이면 그 전달로 한 번 더 부르고, 그 달을 적는다', async () => {
+      // 12-03 실호출: 경포대 202611 은 0건, 202610 은 50건
+      const older = relatedBaseYm(new Date(), 2);
+      const transport = new RecordingTransport({
+        areaBasedList2: listBody([place({ contentid: '1', title: '오죽헌' })]),
+        detailCommon2: listBody([{ contentid: '9', title: '경포대' }]),
+        searchKeyword1: (params: KtoParams) => related(params.baseYm === older ? [row()] : []),
+      });
+      const result = await service(transport).places(query);
+      expect(transport.paramsOf('searchKeyword1').map((p) => p.baseYm)).toEqual([relatedBaseYm(), older]);
+      expect(result.items[0]?.togetherRank).toBe(1);
+      expect(result.scope.label).toContain(`${older.slice(0, 4)}년 ${String(Number(older.slice(4, 6)))}월 기준 함께 많이 가는 순`);
+    });
+
+    it('지난달에 자료가 있으면 한 번만 부른다', async () => {
+      const transport = new RecordingTransport({
+        areaBasedList2: listBody([place({ contentid: '1', title: '오죽헌' })]),
+        detailCommon2: listBody([{ contentid: '9', title: '경포대' }]),
+        searchKeyword1: related([row()]),
+      });
+      await service(transport).places(query);
+      expect(transport.paramsOf('searchKeyword1')).toHaveLength(1);
+    });
+
+    it('🔴 순위를 하나도 못 붙였으면 기준 달을 적지 않는다 — 순위 없는 목록에 「11월 기준」 만 떴다', async () => {
+      const transport = new RecordingTransport({
+        areaBasedList2: listBody([place({ contentid: '1', title: '오죽헌' })]),
+        detailCommon2: listBody([{ contentid: '9', title: '경포대' }]),
+        searchKeyword1: related([]),
+      });
+      const result = await service(transport).places(query);
+      expect(transport.paramsOf('searchKeyword1')).toHaveLength(2);
+      expect(result.items[0]?.togetherRank).toBeNull();
+      expect(result.scope.label).not.toContain('기준 함께 많이 가는 순');
+    });
+
+    it('달은 한국 날짜로 센다 — 1월에는 지난해 12월 · 11월', () => {
+      // 2027-01-01 00:30 KST = 2026-12-31 15:30 UTC
+      const now = new Date('2026-12-31T15:30:00Z');
+      expect([relatedBaseYm(now), relatedBaseYm(now, 2)]).toEqual(['202612', '202611']);
     });
   });
 

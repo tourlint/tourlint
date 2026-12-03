@@ -15,13 +15,14 @@ import { DEMO_PRODUCTS } from './demo-products';
  */
 
 /**
- * 심사 · 시연이 끝나는 날 — 시상식 2026-11-05. 1차 기능심사는 「10월 중」, 합격 발표 10.21,
- * 최종 PT 10.28 이다. 출발일이 이 뒤여야 심사 기간 전체에서 미래 일정으로 보인다.
+ * 심사 · 시연이 끝나는 날 — 재심사 결과발표 2027년 2월 말(예정). 2026-12-03 운영사무국이
+ * 기존 수상 서비스를 재심사에서 참고한다며 그날까지 정상 운영을 요청했다. 처음 값은 시상식
+ * 2026-11-05 였다. 출발일이 이 뒤여야 심사 기간 전체에서 미래 일정으로 보인다.
  *
  * **「오늘보다 미래」로는 부족하다.** 10-08 출발도 9월에는 미래라 그 검사를 통과하는데,
  * PT 날에는 과거다. 그래서 오늘이 아니라 이 날을 기준으로 본다.
  */
-const JUDGING_ENDS = '2026-11-05';
+const JUDGING_ENDS = '2027-02-28';
 
 const PRODUCTS = join(__dirname, '../../../../fixtures/products');
 const FIXTURES = ['TP-01_standard.json', 'TP-02_boundary.json', 'TP-03_violation.json', 'TP-04_failure.json'];
