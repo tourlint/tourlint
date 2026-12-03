@@ -4,6 +4,7 @@ import { resolveEndTime } from '../engine/itinerary/dwell';
 import { calculateReadiness, type ScorableFinding, type ScoreResult } from '../engine/score';
 import { CURRENT_RUN_LATERAL, currentRunOf, toCurrentRun, type CurrentRun } from '../persistence/current-run';
 import { withTransaction } from '../persistence/db';
+import { VISIBLE_NOTIFICATION } from '../persistence/notification-visible';
 import type { ItemOrder, ItemPatch, PickedItemInput, ValidItem, ValidItemInput, ValidProduct, WalkItemInput } from './product.dto';
 
 /** HH:MM 에 분을 더한다 (하루를 넘지 않게 23:59 로 막는다). 장소 담기 끝 시각 계산용. */
@@ -202,7 +203,7 @@ export class ProductRepository {
          -- 보여 줄 실행은 지금 일정의 실행이다. 반영 뒤 재검수 전(STALE)이면 가장 최근 실행을 보이되 출시는 막는다
          LEFT JOIN audit_run ar ON ar.id = COALESCE(cur.run_id, cur.latest_id)
          LEFT JOIN audit_run lr ON lr.id = cur.latest_id
-         -- 알림은 여행이 끝나지 않은 상품만 센다 (FR-MO-018). 「알림 뒤에 다시 검수」 는 보여 줄 실행과 견준다 —
+         -- 알림은 여행이 끝나지 않았고 지금 출발일에도 근거가 맞는 것만 센다 (FR-MO-018 · #1000). 「알림 뒤에 다시 검수」 는 보여 줄 실행과 견준다 —
          -- 레이더 카드도 이 목록의 latestAudit 으로 「다시 검수」 · 「검수 결과 보기」 를 가른다 (#703 · #804)
          LEFT JOIN LATERAL (
            SELECT count(*) FILTER (WHERE n.read_at IS NULL)::int AS unread,
@@ -211,7 +212,7 @@ export class ProductRepository {
                                      AND (ar.executed_at IS NULL OR n.created_at > ar.executed_at))::int AS risks
              FROM notification n
             WHERE n.product_id = p.id AND n.dismissed_at IS NULL
-              AND p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date
+              AND ${VISIBLE_NOTIFICATION}
          ) nt ON true
         WHERE p.account_id = $1
         ORDER BY p.start_date DESC, p.id DESC

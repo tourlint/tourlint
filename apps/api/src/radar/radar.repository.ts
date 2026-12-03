@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { MatchCondition } from '../batch/impact-finder';
 import { BATCH_KEY } from '../persistence/batch-state.repository';
+import { VISIBLE_NOTIFICATION } from '../persistence/notification-visible';
 
 /**
  * 레이더 조회 (F12 ~ F14 · FR-MO-050 · 006 · 058).
@@ -97,7 +98,7 @@ export class RadarRepository {
          count(DISTINCT n.kto_content_id)               AS contents
        FROM notification n
        JOIN product p ON p.id = n.product_id
-      WHERE p.account_id = $1 AND p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date
+      WHERE p.account_id = $1 AND ${VISIBLE_NOTIFICATION}
           AND n.dismissed_at IS NULL`,
       [accountId],
     );
@@ -154,7 +155,7 @@ export class RadarRepository {
     const total = await this.pool.query<{ n: string }>(
       `SELECT count(*) AS n FROM notification n
          JOIN product p ON p.id = n.product_id
-        WHERE p.account_id = $1 AND p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date
+        WHERE p.account_id = $1 AND ${VISIBLE_NOTIFICATION}
           AND n.dismissed_at IS NULL AND n.kto_content_id IS NOT NULL`,
       [accountId],
     );
@@ -186,7 +187,7 @@ export class RadarRepository {
                         AND fa.kto_content_id = n.kto_content_id AND fa.rn = 1
          LEFT JOIN fp fb ON fb.product_id = n.product_id
                         AND fb.kto_content_id = n.kto_content_id AND fb.rn = 2
-        WHERE p.account_id = $1 AND p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date
+        WHERE p.account_id = $1 AND ${VISIBLE_NOTIFICATION}
           AND n.dismissed_at IS NULL AND n.kto_content_id IS NOT NULL
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT $2 OFFSET $3`,

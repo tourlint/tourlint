@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { ImpactCandidate, MatchCondition, NotificationKind } from '../batch/impact-finder';
+import { VISIBLE_NOTIFICATION } from './notification-visible';
 import type { Severity, Transport } from '@tourlint/shared';
 import type { VerdictLine } from '../radar/verdict-diff';
 import type { OpportunityCandidate, OpportunityItem } from '../batch/opportunity';
@@ -266,7 +267,7 @@ export class NotificationRepository {
    * 지운 것이 아니라 접어 둔 것이기 때문이다.
    */
   async listFor(accountId: number, filter: NotificationFilter): Promise<NotificationPage> {
-    const where = ['p.account_id = $1', "p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date"];
+    const where = ['p.account_id = $1', VISIBLE_NOTIFICATION];
     const params: unknown[] = [accountId];
     if (filter.kind !== undefined) {
       params.push(filter.kind);
@@ -455,7 +456,7 @@ export class NotificationRepository {
       `SELECT count(*) AS n FROM notification n
          JOIN product p ON p.id = n.product_id
         WHERE p.account_id = $1 AND n.read_at IS NULL AND n.dismissed_at IS NULL
-          AND p.start_date + p.nights >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date`,
+          AND ${VISIBLE_NOTIFICATION}`,
       [accountId],
     );
     return Number(rows[0]?.n ?? 0);
